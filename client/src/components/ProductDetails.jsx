@@ -1,13 +1,14 @@
 import { useState } from "react";
+
 import {
     X,
+    ArrowLeft,
     ShoppingCart,
     ShieldCheck,
     CalendarDays,
     Minus,
     Plus,
-    Package,
-    MapPin
+    Package
 } from "lucide-react";
 
 import API from "../services/api";
@@ -15,7 +16,7 @@ import { useAuth } from "../context/AuthContext";
 
 const ProductDetails = ({ product, onClose, onRequireLogin }) => {
 
-    const { isAuthenticated } = useAuth();
+    const { isAuthenticated, user } = useAuth();
 
     const [quantity, setQuantity] = useState(1);
 
@@ -26,6 +27,8 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+
+    const availableStock = Number(product.availableStock || 0);
 
     const rentalAmount =
         product.rentalPrice * duration * quantity;
@@ -58,7 +61,13 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
             return;
         }
 
+        if (user?.role !== "customer") {
+            setError("Only customers can add products to the cart.");
+            return;
+        }
+
         try {
+
             setLoading(true);
 
             const response = await API.post("/cart/add", {
@@ -80,11 +89,14 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
             );
 
         } finally {
+
             setLoading(false);
+
         }
     };
 
     return (
+
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
 
             <div className="bg-white w-full max-w-5xl rounded-2xl shadow-2xl my-8 overflow-hidden">
@@ -93,13 +105,29 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
 
                 <div className="flex justify-between items-center p-5 border-b">
 
-                    <h2 className="text-xl font-bold">
-                        Product Details
-                    </h2>
+                    <div className="flex items-center gap-3">
+
+                        <button
+                            onClick={onClose}
+                            className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 hover:bg-gray-100 transition"
+                        >
+                            <ArrowLeft size={19} />
+
+                            <span className="font-semibold text-sm">
+                                Back to Products
+                            </span>
+                        </button>
+
+                        <h2 className="hidden sm:block text-xl font-bold">
+                            Product Details
+                        </h2>
+
+                    </div>
 
                     <button
                         onClick={onClose}
                         className="p-2 rounded-full hover:bg-gray-100"
+                        aria-label="Close product details"
                     >
                         <X size={24} />
                     </button>
@@ -127,7 +155,7 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
                             <Package size={22} />
 
                             <span className="font-semibold">
-                                {product.availableStock} units available
+                                {availableStock} units available
                             </span>
 
                         </div>
@@ -151,7 +179,8 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
                         </p>
 
                         <p className="text-gray-600 leading-relaxed mt-5">
-                            {product.description || "Quality product available for rent through RentEase."}
+                            {product.description ||
+                                "Quality product available for rent through RentEase."}
                         </p>
 
                         {/* PRICE */}
@@ -187,8 +216,11 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
                         {/* RENTAL DURATION */}
 
                         <label className="font-semibold flex items-center gap-2 mb-3">
+
                             <CalendarDays size={19} />
+
                             Select Rental Duration
+
                         </label>
 
                         <div className="flex gap-3 flex-wrap">
@@ -201,7 +233,7 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
                                     className={`px-6 py-3 rounded-xl border font-semibold ${
                                         duration === months
                                             ? "bg-blue-700 text-white border-blue-700"
-                                            : "bg-white text-gray-700 border-gray-300"
+                                            : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
                                     }`}
                                 >
                                     {months} Months
@@ -241,12 +273,12 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
                                     onClick={() =>
                                         setQuantity((prev) =>
                                             Math.min(
-                                                product.availableStock,
+                                                availableStock,
                                                 prev + 1
                                             )
                                         )
                                     }
-                                    disabled={quantity >= product.availableStock}
+                                    disabled={quantity >= availableStock}
                                     className="p-2 border rounded-lg disabled:opacity-40"
                                 >
                                     <Plus size={18} />
@@ -265,20 +297,29 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
                             </h3>
 
                             <div className="flex justify-between text-sm mb-3">
+
                                 <span>Rental Amount</span>
+
                                 <span>₹{rentalAmount}</span>
+
                             </div>
 
                             <div className="flex justify-between text-sm mb-3">
+
                                 <span>Security Deposit</span>
+
                                 <span>₹{depositAmount}</span>
+
                             </div>
 
                             <div className="border-t pt-3 flex justify-between font-bold text-lg">
+
                                 <span>Total Payable</span>
+
                                 <span className="text-blue-700">
                                     ₹{totalAmount}
                                 </span>
+
                             </div>
 
                         </div>
@@ -286,15 +327,19 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
                         {/* MESSAGES */}
 
                         {message && (
+
                             <p className="mt-4 p-3 rounded-lg bg-green-100 text-green-700 text-sm">
                                 {message}
                             </p>
+
                         )}
 
                         {error && (
+
                             <p className="mt-4 p-3 rounded-lg bg-red-100 text-red-700 text-sm">
                                 {error}
                             </p>
+
                         )}
 
                         {/* ADD TO CART */}
@@ -303,20 +348,28 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
                             onClick={handleAddToCart}
                             disabled={
                                 loading ||
-                                product.availableStock <= 0
+                                availableStock <= 0 ||
+                                (isAuthenticated && user?.role !== "customer")
                             }
                             className="w-full mt-5 bg-blue-700 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-3 hover:bg-blue-800 disabled:opacity-50"
                         >
+
                             <ShoppingCart size={21} />
 
                             {loading
                                 ? "Adding..."
-                                : "Add to Cart"}
+                                : availableStock <= 0
+                                    ? "Out of Stock"
+                                    : "Add to Cart"}
+
                         </button>
 
                         <p className="text-xs text-gray-500 mt-4 flex items-center gap-2">
+
                             <ShieldCheck size={16} />
+
                             Secure rental experience with RentEase.
+
                         </p>
 
                     </div>
@@ -326,7 +379,9 @@ const ProductDetails = ({ product, onClose, onRequireLogin }) => {
             </div>
 
         </div>
+
     );
+
 };
 
 export default ProductDetails;

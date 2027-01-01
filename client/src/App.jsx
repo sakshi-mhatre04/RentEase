@@ -77,46 +77,34 @@ const fallbackImages = {
 
 function App() {
 
-    // ==========================================
-    // HOMEPAGE STATES
-    // ==========================================
-
     const [menuOpen, setMenuOpen] = useState(false);
     const [search, setSearch] = useState("");
     const [activeCategory, setActiveCategory] = useState("All");
     const [favorites, setFavorites] = useState([]);
 
-    // ==========================================
     // AUTHENTICATION STATES
-    // ==========================================
 
     const [showAuthModal, setShowAuthModal] = useState(false);
     const [showDashboard, setShowDashboard] = useState(false);
     const [showCart, setShowCart] = useState(false);
     const [showCheckout, setShowCheckout] = useState(false);
 
-    // ==========================================
     // PRODUCT DETAILS
-    // ==========================================
 
     const [selectedProduct, setSelectedProduct] = useState(null);
 
-    // ==========================================
     // AUTH CONTEXT
-    // ==========================================
 
     const { user, isAuthenticated, logout } = useAuth();
 
-    // ==========================================
     // PRODUCT STATES
-    // ==========================================
 
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
     // ==========================================
-    // FETCH PRODUCTS FROM BACKEND
+    // FETCH PRODUCTS
     // ==========================================
 
     const fetchProducts = async () => {
@@ -146,10 +134,6 @@ function App() {
         }
     };
 
-    // ==========================================
-    // LOAD PRODUCTS WHEN APP STARTS
-    // ==========================================
-
     useEffect(() => {
         fetchProducts();
     }, []);
@@ -178,10 +162,11 @@ function App() {
             product.category === activeCategory;
 
         return matchesSearch && matchesCategory;
+
     });
 
     // ==========================================
-    // FAVORITE FUNCTION
+    // FAVORITES
     // ==========================================
 
     const toggleFavorite = (id) => {
@@ -191,6 +176,26 @@ function App() {
                 ? previous.filter((item) => item !== id)
                 : [...previous, id]
         );
+
+    };
+
+    // ==========================================
+    // OPEN CART
+    // ==========================================
+
+    const handleOpenCart = () => {
+
+        setMenuOpen(false);
+
+        if (isAuthenticated && user?.role === "customer") {
+
+            setShowCart(true);
+
+        } else {
+
+            setShowAuthModal(true);
+
+        }
 
     };
 
@@ -211,6 +216,7 @@ function App() {
         setShowDashboard(false);
 
         fetchProducts();
+
     };
 
     // ==========================================
@@ -219,7 +225,6 @@ function App() {
 
     if (showDashboard && isAuthenticated) {
 
-        // CUSTOMER DASHBOARD
         if (user?.role === "customer") {
 
             return (
@@ -230,7 +235,6 @@ function App() {
 
         }
 
-        // VENDOR DASHBOARD
         if (user?.role === "vendor") {
 
             return (
@@ -241,7 +245,6 @@ function App() {
 
         }
 
-        // ADMIN DASHBOARD
         if (user?.role === "admin") {
 
             return (
@@ -252,7 +255,6 @@ function App() {
 
         }
 
-        // UNKNOWN ROLE
         return (
 
             <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
@@ -287,14 +289,11 @@ function App() {
         return (
 
             <Checkout
-
                 onClose={() => {
                     setShowCheckout(false);
                     setShowCart(true);
                 }}
-
                 onBookingSuccess={handleBookingSuccess}
-
             />
 
         );
@@ -314,14 +313,11 @@ function App() {
         return (
 
             <Cart
-
                 onClose={() => setShowCart(false)}
-
                 onCheckout={() => {
                     setShowCart(false);
                     setShowCheckout(true);
                 }}
-
             />
 
         );
@@ -388,16 +384,8 @@ function App() {
                         {(!isAuthenticated || user?.role === "customer") && (
 
                             <button
-                                onClick={() => {
-
-                                    if (isAuthenticated) {
-                                        setShowCart(true);
-                                    } else {
-                                        setShowAuthModal(true);
-                                    }
-
-                                }}
-                                className="relative text-slate-600 hover:text-blue-700"
+                                onClick={handleOpenCart}
+                                className="relative text-slate-600 hover:text-blue-700 transition"
                                 aria-label="Open shopping cart"
                                 title="Shopping Cart"
                             >
@@ -458,6 +446,7 @@ function App() {
                     <button
                         className="md:hidden"
                         onClick={() => setMenuOpen(!menuOpen)}
+                        aria-label="Toggle navigation menu"
                     >
 
                         {menuOpen ? (
@@ -470,7 +459,9 @@ function App() {
 
                 </div>
 
-                {/* MOBILE NAVIGATION */}
+                {/* ======================================
+                    MOBILE NAVIGATION
+                ====================================== */}
 
                 {menuOpen && (
 
@@ -511,27 +502,28 @@ function App() {
                             Contact
                         </a>
 
+                        {/* MOBILE CART BUTTON */}
+
+                        {(!isAuthenticated || user?.role === "customer") && (
+
+                            <button
+                                onClick={handleOpenCart}
+                                className="border border-blue-200 text-blue-700 py-3 rounded-lg flex items-center justify-center gap-2"
+                            >
+
+                                <ShoppingCart size={18} />
+
+                                My Cart
+
+                            </button>
+
+                        )}
+
+                        {/* MOBILE AUTHENTICATION */}
+
                         {isAuthenticated ? (
 
                             <>
-
-                                {user?.role === "customer" && (
-
-                                    <button
-                                        onClick={() => {
-                                            setMenuOpen(false);
-                                            setShowCart(true);
-                                        }}
-                                        className="border border-blue-200 text-blue-700 py-3 rounded-lg flex items-center justify-center gap-2"
-                                    >
-
-                                        <ShoppingCart size={18} />
-
-                                        My Cart
-
-                                    </button>
-
-                                )}
 
                                 <button
                                     onClick={() => {
@@ -1234,7 +1226,7 @@ function App() {
             </footer>
 
             {/* ======================================
-                PRODUCT DETAILS MODAL
+                PRODUCT DETAILS
             ====================================== */}
 
             {selectedProduct && (

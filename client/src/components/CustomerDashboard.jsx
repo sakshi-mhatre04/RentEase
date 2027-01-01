@@ -13,7 +13,9 @@ import {
     CreditCard,
     XCircle,
     CheckCircle,
-    AlertCircle
+    AlertCircle,
+    Plus,
+    X
 } from "lucide-react";
 
 import API from "../services/api";
@@ -28,11 +30,26 @@ const CustomerDashboard = ({ onClose }) => {
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
     const [cancellingId, setCancellingId] = useState(null);
+
+    // MAINTENANCE FORM STATES
+    const [showMaintenanceForm, setShowMaintenanceForm] = useState(false);
+
+    const [selectedRental, setSelectedRental] = useState("");
+    const [selectedProduct, setSelectedProduct] = useState("");
+
+    const [issueTitle, setIssueTitle] = useState("");
+    const [description, setDescription] = useState("");
+    const [priority, setPriority] = useState("Medium");
+
+    const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
 
     // FETCH DASHBOARD DATA
     const fetchDashboardData = async () => {
+
         try {
+
             setLoading(true);
             setError("");
 
@@ -43,9 +60,15 @@ const CustomerDashboard = ({ onClose }) => {
                 ]);
 
             setRentals(rentalResponse.data.rentals || []);
-            setMaintenance(maintenanceResponse.data.requests || []);
+
+            setMaintenance(
+                maintenanceResponse.data.requests ||
+                maintenanceResponse.data.maintenanceRequests ||
+                []
+            );
 
         } catch (err) {
+
             console.error("Dashboard Error:", err);
 
             setError(
@@ -54,7 +77,9 @@ const CustomerDashboard = ({ onClose }) => {
             );
 
         } finally {
+
             setLoading(false);
+
         }
     };
 
@@ -75,6 +100,7 @@ const CustomerDashboard = ({ onClose }) => {
 
     // FORMAT DATE
     const formatDate = (date) => {
+
         if (!date) return "Not available";
 
         const parsedDate = new Date(date);
@@ -92,15 +118,18 @@ const CustomerDashboard = ({ onClose }) => {
 
     // FORMAT CURRENCY
     const formatCurrency = (amount) => {
+
         return Number(amount || 0).toLocaleString("en-IN", {
             maximumFractionDigits: 2
         });
+
     };
 
     // STATUS COLORS
     const statusStyle = (status) => {
 
         const styles = {
+
             Pending: "bg-yellow-100 text-yellow-800",
             Confirmed: "bg-blue-100 text-blue-800",
             "Out for Delivery": "bg-purple-100 text-purple-800",
@@ -117,9 +146,11 @@ const CustomerDashboard = ({ onClose }) => {
             Paid: "bg-green-100 text-green-800",
             Failed: "bg-red-100 text-red-800",
             Refunded: "bg-blue-100 text-blue-800"
+
         };
 
         return styles[status] || "bg-gray-100 text-gray-700";
+
     };
 
     // CANCEL RENTAL
@@ -132,6 +163,7 @@ const CustomerDashboard = ({ onClose }) => {
         if (!confirmed) return;
 
         try {
+
             setCancellingId(rental._id);
             setError("");
 
@@ -147,6 +179,7 @@ const CustomerDashboard = ({ onClose }) => {
             await fetchDashboardData();
 
         } catch (err) {
+
             console.error("Rental Cancellation Error:", err);
 
             alert(
@@ -155,36 +188,163 @@ const CustomerDashboard = ({ onClose }) => {
             );
 
         } finally {
+
             setCancellingId(null);
+
         }
+    };
+
+    // OPEN MAINTENANCE FORM
+    const handleOpenMaintenanceForm = (rental, item) => {
+
+        const productId =
+            typeof item.product === "object"
+                ? item.product?._id
+                : item.product;
+
+        if (!productId) {
+
+            alert("Product information is unavailable for this rental.");
+
+            return;
+        }
+
+        setSelectedRental(rental._id);
+        setSelectedProduct(productId);
+
+        setIssueTitle("");
+        setDescription("");
+        setPriority("Medium");
+
+        setError("");
+
+        setShowMaintenanceForm(true);
+
+        // Scroll to maintenance section
+        setTimeout(() => {
+
+            document
+                .getElementById("maintenance-section")
+                ?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start"
+                });
+
+        }, 100);
+
+    };
+
+    // SUBMIT MAINTENANCE REQUEST
+    const handleSubmitMaintenance = async (e) => {
+
+        e.preventDefault();
+
+        if (!selectedRental || !selectedProduct) {
+
+            alert("Please select a valid rental product.");
+
+            return;
+        }
+
+        if (!issueTitle.trim() || !description.trim()) {
+
+            alert("Please enter the issue title and description.");
+
+            return;
+        }
+
+        try {
+
+            setSubmittingMaintenance(true);
+
+            const response = await API.post("/maintenance/create", {
+
+                rentalId: selectedRental,
+                productId: selectedProduct,
+                issueTitle: issueTitle.trim(),
+                description: description.trim(),
+                priority
+
+            });
+
+            alert(
+                response.data.message ||
+                "Maintenance request submitted successfully!"
+            );
+
+            setIssueTitle("");
+            setDescription("");
+            setPriority("Medium");
+
+            setSelectedRental("");
+            setSelectedProduct("");
+
+            setShowMaintenanceForm(false);
+
+            await fetchDashboardData();
+
+        } catch (err) {
+
+            console.error("Maintenance Submission Error:", err);
+
+            alert(
+                err.response?.data?.message ||
+                "Unable to submit maintenance request."
+            );
+
+        } finally {
+
+            setSubmittingMaintenance(false);
+
+        }
+
+    };
+
+    // CLOSE MAINTENANCE FORM
+    const handleCloseMaintenanceForm = () => {
+
+        setShowMaintenanceForm(false);
+
+        setSelectedRental("");
+        setSelectedProduct("");
+
+        setIssueTitle("");
+        setDescription("");
+        setPriority("Medium");
+
     };
 
     // STATISTICS DATA
     const statistics = [
+
         {
             title: "Total Bookings",
             value: rentals.length,
             icon: Package,
             color: "bg-blue-50 text-blue-700"
         },
+
         {
             title: "Active Rentals",
             value: activeRentals.length,
             icon: Clock,
             color: "bg-green-50 text-green-700"
         },
+
         {
             title: "Completed Rentals",
             value: completedRentals.length,
             icon: CheckCircle,
             color: "bg-purple-50 text-purple-700"
         },
+
         {
             title: "Maintenance Requests",
             value: maintenance.length,
             icon: Wrench,
             color: "bg-orange-50 text-orange-700"
         }
+
     ];
 
     return (
@@ -198,6 +358,7 @@ const CustomerDashboard = ({ onClose }) => {
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-3">
 
                     <div>
+
                         <h1 className="text-xl sm:text-2xl font-bold text-blue-700">
                             RentEase Dashboard
                         </h1>
@@ -205,14 +366,18 @@ const CustomerDashboard = ({ onClose }) => {
                         <p className="text-xs sm:text-sm text-gray-500 mt-1">
                             Manage your rentals and account.
                         </p>
+
                     </div>
 
                     <button
                         onClick={onClose}
                         className="flex items-center justify-center gap-2 text-sm sm:text-base text-blue-700 font-semibold hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 sm:px-4 py-2 rounded-lg transition"
                     >
+
                         <ArrowLeft size={18} />
+
                         Back to Home
+
                     </button>
 
                 </div>
@@ -228,7 +393,12 @@ const CustomerDashboard = ({ onClose }) => {
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5">
 
                         <div className="bg-white/20 p-3 sm:p-4 rounded-full shrink-0">
-                            <UserRound size={30} className="sm:w-[35px] sm:h-[35px]" />
+
+                            <UserRound
+                                size={30}
+                                className="sm:w-[35px] sm:h-[35px]"
+                            />
+
                         </div>
 
                         <div className="min-w-0">
@@ -396,7 +566,10 @@ const CustomerDashboard = ({ onClose }) => {
 
                                 </div>
 
-                                <Package className="text-blue-700 shrink-0" size={25} />
+                                <Package
+                                    className="text-blue-700 shrink-0"
+                                    size={25}
+                                />
 
                             </div>
 
@@ -441,9 +614,14 @@ const CustomerDashboard = ({ onClose }) => {
                                                     </h3>
 
                                                     <p className="text-xs sm:text-sm text-gray-500 mt-2 flex items-center gap-2">
-                                                        <CalendarDays size={15} className="shrink-0" />
+
+                                                        <CalendarDays
+                                                            size={15}
+                                                            className="shrink-0"
+                                                        />
 
                                                         Delivery: {formatDate(rental.deliveryDate)}
+
                                                     </p>
 
                                                 </div>
@@ -474,12 +652,36 @@ const CustomerDashboard = ({ onClose }) => {
                                                             <div className="min-w-0">
 
                                                                 <p className="font-semibold text-sm sm:text-base break-words">
-                                                                    {item.productName || item.product?.name || "Rental Product"}
+                                                                    {item.productName ||
+                                                                        item.product?.name ||
+                                                                        "Rental Product"}
                                                                 </p>
 
                                                                 <p className="text-xs sm:text-sm text-gray-500 mt-1">
                                                                     Quantity: {item.quantity} | Duration: {item.rentalDuration} months
                                                                 </p>
+
+                                                                {/* REQUEST MAINTENANCE */}
+
+                                                                {rental.rentalStatus === "Active" && (
+
+                                                                    <button
+                                                                        onClick={() =>
+                                                                            handleOpenMaintenanceForm(
+                                                                                rental,
+                                                                                item
+                                                                            )
+                                                                        }
+                                                                        className="mt-3 inline-flex items-center gap-2 bg-orange-50 text-orange-700 border border-orange-200 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-orange-100 transition"
+                                                                    >
+
+                                                                        <Wrench size={16} />
+
+                                                                        Request Maintenance
+
+                                                                    </button>
+
+                                                                )}
 
                                                             </div>
 
@@ -501,7 +703,10 @@ const CustomerDashboard = ({ onClose }) => {
 
                                                 <div className="flex gap-3 items-start min-w-0">
 
-                                                    <MapPin className="text-blue-700 mt-1 shrink-0" size={19} />
+                                                    <MapPin
+                                                        className="text-blue-700 mt-1 shrink-0"
+                                                        size={19}
+                                                    />
 
                                                     <div className="min-w-0">
 
@@ -519,7 +724,10 @@ const CustomerDashboard = ({ onClose }) => {
 
                                                 <div className="flex gap-3 items-start">
 
-                                                    <CreditCard className="text-blue-700 mt-1 shrink-0" size={19} />
+                                                    <CreditCard
+                                                        className="text-blue-700 mt-1 shrink-0"
+                                                        size={19}
+                                                    />
 
                                                     <div>
 
@@ -560,9 +768,11 @@ const CustomerDashboard = ({ onClose }) => {
                                                 </span>
 
                                                 <span className="font-bold text-xl text-blue-700 flex items-center">
+
                                                     <IndianRupee size={18} />
 
                                                     {formatCurrency(rental.totalPayableAmount)}
+
                                                 </span>
 
                                             </div>
@@ -575,7 +785,9 @@ const CustomerDashboard = ({ onClose }) => {
                                                     <div className="mt-5">
 
                                                         <button
-                                                            onClick={() => handleCancelRental(rental)}
+                                                            onClick={() =>
+                                                                handleCancelRental(rental)
+                                                            }
                                                             disabled={cancellingId === rental._id}
                                                             className="w-full sm:w-auto flex items-center justify-center gap-2 bg-red-50 text-red-700 border border-red-200 px-5 py-3 rounded-xl font-semibold text-sm sm:text-base hover:bg-red-100 disabled:opacity-50 transition"
                                                         >
@@ -583,7 +795,11 @@ const CustomerDashboard = ({ onClose }) => {
                                                             {cancellingId === rental._id ? (
 
                                                                 <>
-                                                                    <RefreshCw size={17} className="animate-spin" />
+                                                                    <RefreshCw
+                                                                        size={17}
+                                                                        className="animate-spin"
+                                                                    />
+
                                                                     Cancelling...
                                                                 </>
 
@@ -591,6 +807,7 @@ const CustomerDashboard = ({ onClose }) => {
 
                                                                 <>
                                                                     <XCircle size={18} />
+
                                                                     Cancel Rental
                                                                 </>
 
@@ -614,7 +831,10 @@ const CustomerDashboard = ({ onClose }) => {
 
                         {/* MAINTENANCE REQUESTS */}
 
-                        <section className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 sm:p-7">
+                        <section
+                            id="maintenance-section"
+                            className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 sm:p-7 scroll-mt-24"
+                        >
 
                             <div className="flex flex-wrap justify-between items-center gap-3 mb-5 sm:mb-6">
 
@@ -625,14 +845,165 @@ const CustomerDashboard = ({ onClose }) => {
                                     </h2>
 
                                     <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                                        Track your maintenance and support requests.
+                                        Report product issues and track your support requests.
                                     </p>
 
                                 </div>
 
-                                <Wrench className="text-blue-700 shrink-0" size={25} />
+                                <Wrench
+                                    className="text-blue-700 shrink-0"
+                                    size={25}
+                                />
 
                             </div>
+
+                            {/* MAINTENANCE FORM */}
+
+                            {showMaintenanceForm && (
+
+                                <form
+                                    onSubmit={handleSubmitMaintenance}
+                                    className="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-6"
+                                >
+
+                                    <div className="flex justify-between items-center gap-3 mb-5">
+
+                                        <h3 className="text-lg font-bold">
+                                            Raise a Maintenance Request
+                                        </h3>
+
+                                        <button
+                                            type="button"
+                                            onClick={handleCloseMaintenanceForm}
+                                            className="p-2 rounded-lg hover:bg-gray-200"
+                                            aria-label="Close form"
+                                        >
+                                            <X size={20} />
+                                        </button>
+
+                                    </div>
+
+                                    <div className="mb-4">
+
+                                        <label className="block text-sm font-semibold mb-2">
+                                            Issue Title
+                                        </label>
+
+                                        <input
+                                            type="text"
+                                            value={issueTitle}
+                                            onChange={(e) =>
+                                                setIssueTitle(e.target.value)
+                                            }
+                                            placeholder="Example: Chair support is loose"
+                                            maxLength={100}
+                                            required
+                                            className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+
+                                    </div>
+
+                                    <div className="mb-4">
+
+                                        <label className="block text-sm font-semibold mb-2">
+                                            Describe the Issue
+                                        </label>
+
+                                        <textarea
+                                            value={description}
+                                            onChange={(e) =>
+                                                setDescription(e.target.value)
+                                            }
+                                            placeholder="Explain the problem with your rented product..."
+                                            maxLength={1000}
+                                            rows={4}
+                                            required
+                                            className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500 resize-y"
+                                        />
+
+                                    </div>
+
+                                    <div className="mb-5">
+
+                                        <label className="block text-sm font-semibold mb-2">
+                                            Priority
+                                        </label>
+
+                                        <select
+                                            value={priority}
+                                            onChange={(e) =>
+                                                setPriority(e.target.value)
+                                            }
+                                            className="w-full border border-gray-300 rounded-lg px-4 py-3 bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                                        >
+
+                                            <option value="Low">
+                                                Low
+                                            </option>
+
+                                            <option value="Medium">
+                                                Medium
+                                            </option>
+
+                                            <option value="High">
+                                                High
+                                            </option>
+
+                                            <option value="Urgent">
+                                                Urgent
+                                            </option>
+
+                                        </select>
+
+                                    </div>
+
+                                    <div className="flex flex-wrap gap-3">
+
+                                        <button
+                                            type="submit"
+                                            disabled={submittingMaintenance}
+                                            className="flex items-center justify-center gap-2 bg-blue-700 text-white px-5 py-3 rounded-lg font-semibold hover:bg-blue-800 disabled:opacity-50 transition"
+                                        >
+
+                                            {submittingMaintenance ? (
+
+                                                <>
+                                                    <RefreshCw
+                                                        size={17}
+                                                        className="animate-spin"
+                                                    />
+
+                                                    Submitting...
+                                                </>
+
+                                            ) : (
+
+                                                <>
+                                                    <Plus size={18} />
+
+                                                    Submit Request
+                                                </>
+
+                                            )}
+
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={handleCloseMaintenanceForm}
+                                            disabled={submittingMaintenance}
+                                            className="bg-gray-200 text-gray-700 px-5 py-3 rounded-lg font-semibold hover:bg-gray-300 disabled:opacity-50 transition"
+                                        >
+                                            Cancel
+                                        </button>
+
+                                    </div>
+
+                                </form>
+
+                            )}
+
+                            {/* MAINTENANCE LIST */}
 
                             {maintenance.length === 0 ? (
 
@@ -645,6 +1016,10 @@ const CustomerDashboard = ({ onClose }) => {
 
                                     <p className="text-gray-500 mt-4 text-sm sm:text-base">
                                         No maintenance requests found.
+                                    </p>
+
+                                    <p className="text-xs text-gray-400 mt-2">
+                                        You can raise a request from an active rental above.
                                     </p>
 
                                 </div>
@@ -669,18 +1044,35 @@ const CustomerDashboard = ({ onClose }) => {
                                                     </h3>
 
                                                     <p className="text-xs sm:text-sm text-gray-500 mt-2 break-words">
-                                                        {request.description}
+                                                        {request.description ||
+                                                            request.issueDescription}
                                                     </p>
 
                                                     {request.priority && (
 
                                                         <p className="text-xs sm:text-sm mt-3">
-                                                            Priority: <span className="font-semibold">
+
+                                                            Priority:
+
+                                                            <span className="font-semibold ml-1">
                                                                 {request.priority}
                                                             </span>
+
                                                         </p>
 
                                                     )}
+
+                                                    {request.product?.name && (
+
+                                                        <p className="text-xs sm:text-sm mt-2 text-gray-500">
+                                                            Product: {request.product.name}
+                                                        </p>
+
+                                                    )}
+
+                                                    <p className="text-xs text-gray-400 mt-2">
+                                                        Submitted: {formatDate(request.createdAt)}
+                                                    </p>
 
                                                 </div>
 
